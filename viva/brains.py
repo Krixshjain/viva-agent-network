@@ -18,7 +18,7 @@ from .questions import MOST_QUESTIONS, TOPICS
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/openai"
 
 
-ASK_SECONDS = 120
+ASK_SECONDS = 120  # give up on the model after this long, well before the job itself expires
 
 
 class BrainError(Exception):

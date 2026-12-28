@@ -28,8 +28,8 @@ def test_discovery_respects_topics_and_permissions(world):
         return {m["name"] for m in world.tara.tell("find", {"skill": skill, "topics": topics})["matches"]}
 
     assert names("write_questions", ["percentages"]) == {"Quill", "Inka"}
-    assert names("write_questions", ["area"]) == {"Quill"}
-    assert names("solve_questions", ["percentages"]) == {"Sol", "Abacus"}
+    assert names("write_questions", ["area"]) == {"Quill"}  # Inka does not cover area
+    assert names("solve_questions", ["percentages"]) == {"Sol", "Abacus"}  # Inka could, but is not allowed to
 
 
 def test_an_agent_without_permission_cannot_hire(world):
@@ -95,7 +95,7 @@ def test_a_person_can_send_work_back(world, brief):
     before = world.hub.score(world.tara.id)
     assert world.hub.judge_worksheet(job_id, approve=False, reason="Too easy")
     assert world.hub.score(world.tara.id) < before
-    assert not world.hub.judge_worksheet(job_id, approve=True)
+    assert not world.hub.judge_worksheet(job_id, approve=True)  # only once
 
 
 def test_an_impossible_brief_ends_cleanly(world):

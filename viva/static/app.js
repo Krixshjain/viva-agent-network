@@ -1,13 +1,20 @@
+// The dashboard. It polls /state and sends people's actions to /person.
+// Every agent-supplied word goes in through textContent, so an agent cannot inject HTML.
 
+// The key moves out of the address bar at once, so a shared screen or a copied link does not give it away.
 const key = new URLSearchParams(location.search).get("key") || sessionStorage.getItem("key") || "";
 sessionStorage.setItem("key", key);
 history.replaceState(null, "", "/");
 
 const $ = (id) => document.getElementById(id);
 const ROLES = { plan_worksheet: "plans worksheets", write_questions: "writes questions", solve_questions: "solves questions" };
-const HONEST = 5;
-let last = 0, state = null, entries = [], shown = {};
+const HONEST = 5; // the first five agents to join are the network's own team
+let last = 0, state = null, entries = [], shown = {}, complaint = "";
 
+/** People with the key may act. In a public demo, everyone may. */
+const canAct = () => Boolean(key || state?.public);
+
+// ---------------------------------------------------------------- Small helpers
 
 function make(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -17,8 +24,9 @@ function make(tag, props = {}, ...children) {
 
 const words = (text) => text.replaceAll("_", " ");
 const title = (text) => words(text).replace(/^./, (c) => c.toUpperCase());
-const button = (label, onclick, className = "small") => make("button", { type: "button", textContent: label, onclick, className, disabled: !key });
+const button = (label, onclick, className = "small") => make("button", { type: "button", textContent: label, onclick, className, disabled: !canAct() });
 
+/** Run draw() only when its data has changed, so the page does not redraw under someone's cursor. */
 function whenChanged(name, data, draw) {
   const now = JSON.stringify(data);
   if (shown[name] === now) return;
@@ -35,10 +43,12 @@ async function act(action, body = {}) {
   const reply = await fetch(`/person/${action}`, {
     method: "POST", headers: { "Content-Type": "application/json", "X-Person-Key": key }, body: JSON.stringify(body),
   });
-  if (!reply.ok) notice((await reply.json()).detail);
+  complaint = reply.ok ? "" : (await reply.json()).detail;
+  if (complaint) setTimeout(() => (complaint = ""), 6000);
   refresh();
 }
 
+// ---------------------------------------------------------------- Icons: one drawing for each job
 
 const DRAWINGS = {
   Tara: ["#7d6bff", "M11 9h14a2 2 0 012 2v16a2 2 0 01-2 2H11a2 2 0 01-2-2V11a2 2 0 012-2zM14 7h8v4h-8zM13.5 19l3 3 6-6"],
@@ -62,6 +72,7 @@ function icon(name) {
   return svg;
 }
 
+// ---------------------------------------------------------------- Network view
 
 const lastWords = (name) => entries.findLast((e) => e.who === name && e.kind !== "score")?.text.replace(`${name} `, "") || "Waiting for work";
 const roleOf = (agent) => agent.allowed.skills.map((s) => ROLES[s]).join(", ") || "hires others";
@@ -116,10 +127,12 @@ function drawNetwork(agents) {
   place("right", ["Sol", "Abacus"], agentCard);
   place("lead", ["Tara"], leadCard);
   $("intruders").replaceChildren(...strangers.map(intruderCard));
+  // Redrawing loses keyboard focus, so give it back to the same control.
   if (card) [...document.querySelectorAll(`#map [data-name="${CSS.escape(card)}"] button`)].find((b) => (b.textContent === "Profile") === (label === "Profile"))?.focus({ preventScroll: true });
   drawLinks(team);
 }
 
+/** Curves from the lead to each specialist. A link lights up while that specialist is working. */
 function drawLinks(team) {
   const map = $("map").getBoundingClientRect(), lead = document.querySelector("#lead article")?.getBoundingClientRect();
   const parts = [];
@@ -132,7 +145,7 @@ function drawLinks(team) {
     const css = agent.status !== "active" ? "bad" : agent.working ? "on" : "";
     parts.push(`<path class="${css}" d="M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}"/><circle cx="${x1}" cy="${y1}" r="3.5"/><circle cx="${x2}" cy="${y2}" r="3.5"/>`);
   }
-  $("links").innerHTML = parts.join("");
+  $("links").innerHTML = parts.join(""); // numbers and fixed class names only
 }
 
 function openProfile(id) {
@@ -152,6 +165,7 @@ function openProfile(id) {
   $("profile").showModal();
 }
 
+// ---------------------------------------------------------------- Worksheet and "Needs you"
 
 const OUTCOMES = {
   declined: "The agents could not make this. The record says why. Try naming a topic they know, and at most 20 questions.",
@@ -176,6 +190,7 @@ function drawTask(task) {
     : make("p", { className: "dim", textContent: task ? OUTCOMES[task.state] || "The agents are still working on it." : "No worksheet yet. Give the agents a brief on the Network page." }));
 }
 
+// ---------------------------------------------------------------- Attacks
 
 const CSS_FOR = { blocked: "blocked", limited: "limited", "got through": "through" };
 
@@ -200,6 +215,7 @@ function drawClosed(agents) {
     make("button", { type: "button", className: "small", textContent: "Profile", onclick: () => openProfile(a.id) }))));
 }
 
+// ---------------------------------------------------------------- Activity and record
 
 function entryClass(entry) {
   const change = entry.text.match(/went from (\d+) to (\d+)/);
@@ -226,6 +242,7 @@ function drawPulse(next) {
   $("pulse").replaceChildren(...facts.map(([name, value]) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value }))));
 }
 
+// ---------------------------------------------------------------- Keeping the page up to date
 
 function show(view) {
   for (const section of document.querySelectorAll(".view")) section.hidden = section.id !== view;
@@ -238,10 +255,10 @@ async function refresh() {
   try {
     next = await (await fetch(`/state?since=${last}`)).json();
   } catch {
-    $("status").textContent = "Viva is not running. Start it again with start.bat.";
+    $("status").textContent = "Viva is not answering. It may be starting up. If it runs on your computer, open start.bat again.";
     return;
   }
-  if (state && next.last < last) return location.reload();
+  if (state && (next.run !== state.run || next.last < last)) return location.reload(); // a new network started
   addEntries(next.entries.filter((e) => e.n > last));
   last = next.last;
   state = next;
@@ -249,16 +266,19 @@ async function refresh() {
   $("status").textContent = next.halted ? "Everything is stopped. No agent can act."
     : `${busy ? next.doing : "Ready"}. Agents think with ${next.brain}.${next.intact ? "" : " Warning: the record has been changed."}`;
   $("halt").textContent = next.halted ? "Start again" : "Stop everything";
-  if (key) notice(next.problem);
+  notice(complaint || next.problem || (key ? "" : next.public
+    ? "This is a shared live demo. You can use every button, and so can anyone else who is here."
+    : "You are watching only. To control the agents, open the full link printed in the terminal."));
   whenChanged("agents", [next.agents, last], () => { drawNetwork(next.agents); drawClosed(next.agents); drawPulse(next); });
   whenChanged("names", next.agents.length, () => $("filter").append(...next.agents.slice($("filter").options.length - 1).map((a) => make("option", { value: a.name, textContent: a.name }))));
   whenChanged("tasks", next.tasks, () => { drawTask(next.tasks.at(-1)); drawPulse(next); });
   whenChanged("results", next.results, () => drawResults(next.results));
-  document.querySelectorAll("[data-attack], .send").forEach((b) => (b.disabled = !key || busy || next.halted));
-  $("halt").disabled = !key;
+  document.querySelectorAll("[data-attack], .send").forEach((b) => (b.disabled = !canAct() || busy || next.halted));
+  $("halt").disabled = $("fresh").disabled = !canAct();
 }
 
 $("halt").onclick = () => act(state?.halted ? "resume_all" : "stop_all");
+$("fresh").onclick = () => act("start_fresh");
 $("outcome").onclick = () => show("attacks");
 $("brief-form").onsubmit = (event) => { event.preventDefault(); act("task", { brief: $("brief").value }); };
 $("filter").onchange = () => { for (const li of $("log").children) li.hidden = hiddenBy($("filter").value, li.entry); };
@@ -267,6 +287,5 @@ document.querySelectorAll("nav button").forEach((b) => (b.onclick = () => show(b
 document.querySelectorAll("[data-attack]").forEach((b) => (b.onclick = () => act("attack", { name: b.dataset.attack })));
 document.querySelectorAll("[data-brief]").forEach((b) => (b.onclick = () => { $("brief").value = b.dataset.brief; $("brief").focus(); }));
 addEventListener("resize", () => state && drawLinks(state.agents.slice(0, HONEST)));
-if (!key) notice("You are watching only. To control the agents, open the full link printed in the terminal.");
 
 (async function loop() { await refresh(); setTimeout(loop, 400); })();

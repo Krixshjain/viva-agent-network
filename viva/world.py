@@ -50,6 +50,7 @@ class World:
         self.quill = self.add(
             Writer("Quill", "Inkwell Labs", Keys(), {"write_questions": every}, self.brain, self.send)
         )
+        # Inka can also solve, but its owner only allows it to write.
         self.inka = self.add(
             Writer(
                 "Inka",

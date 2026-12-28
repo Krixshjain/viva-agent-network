@@ -153,7 +153,7 @@ def test_untidy_model_replies_are_understood(monkeypatch):
 
 @pytest.fixture
 def web(world):
-    return TestClient(create_app(world.hub, Runner(world, {}), "secret-key"), base_url="http://localhost")
+    return TestClient(create_app(Runner(lambda: world, {}), "secret-key"), base_url="http://localhost")
 
 
 def test_controls_need_the_key(web, world):

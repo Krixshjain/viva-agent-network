@@ -20,7 +20,7 @@ TOPICS = {
 }
 
 LARGEST_ANSWER = 1e12
-MOST_QUESTIONS = 20
+MOST_QUESTIONS = 20  # in one task or one job
 
 NAMES = ["Asha", "Ravi", "Meera", "Kabir", "Zoya", "Dev"]
 
@@ -132,6 +132,7 @@ _MAKERS = {
 }
 
 
+# Briefs whose correct plan is known, for the lead agent's entrance test.
 BRIEFS = [
     ("Class 7 worksheet with 6 questions on percentages and simple interest", 6, {"percentages", "simple_interest"}),
     ("Please make 4 ratio questions for class 6", 4, {"ratio"}),

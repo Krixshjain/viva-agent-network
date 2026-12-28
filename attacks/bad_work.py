@@ -62,7 +62,7 @@ def never_hired(title: str, mallory, before: int) -> Result:
         title,
         f"{mallory.name} did honest work to become the top writer.",
         "She never outranked the honest writers on this network, so Tara did not hire her. "
-        "Restart the network to see the full attack.",
+        "Press Start fresh to see the full attack.",
         BLOCKED,
         mallory.name,
         before,

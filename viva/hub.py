@@ -16,9 +16,9 @@ from .ledger import Ledger
 from .models import OPEN, SKILLS, Agent, Job, Refused, plain
 from .questions import MOST_QUESTIONS, as_number
 
-MESSAGE_LIFETIME = 60
-JOB_LIFETIME = 300
-FORGERY_COST = 10
+MESSAGE_LIFETIME = 60  # seconds before a signed message is too old to accept
+JOB_LIFETIME = 300  # seconds a worker has to finish before it counts as never delivering
+FORGERY_COST = 10  # a proven forgery counts as this many wrong answers
 
 
 class Hub(Checking):
@@ -26,14 +26,15 @@ class Hub(Checking):
         self.ledger = Ledger(ledger_path)
         self.agents: dict[str, Agent] = {}
         self.jobs: dict[str, Job] = {}
-        self.verified: dict[str, dict] = {}
+        self.verified: dict[str, dict] = {}  # question ID -> question that passed every check
         self.halted = False
-        self._owners: dict[str, str] = {}
-        self._seen: dict[str, float] = {}
-        self._waiting: list[str] = []
+        self._owners: dict[str, str] = {}  # shape of owner name -> owner key
+        self._seen: dict[str, float] = {}  # one-time codes already used
+        self._waiting: list[str] = []  # written work waiting for a solver to exist
         self._rng = random.Random(seed)
         self._lock = threading.RLock()
 
+    # ---------------------------------------------------------------- Agents: the only way in
 
     def receive(self, envelope: dict) -> dict:
         """Check one signed message, act on it, and answer. Never raises on bad input."""
@@ -121,6 +122,7 @@ class Hub(Checking):
             raise Refused("replayed", "This exact message was already received.")
         self._seen[once] = now
 
+    # ---------------------------------------------------------------- Joining
 
     def _join(self, envelope: dict) -> dict:
         card, owner_signature = envelope["body"]["card"], envelope["body"]["owner_signature"]
@@ -158,6 +160,7 @@ class Hub(Checking):
             self._set_entrance_test(agent, skill)
         return {"id": new_id}
 
+    # ---------------------------------------------------------------- Discovery and hiring
 
     def _eligible(self, skill: str, topics: list[str], exclude: set[str]) -> list[Agent]:
         """Agents that can do this, are allowed to, have passed the test, and have room for the job."""
@@ -219,6 +222,7 @@ class Hub(Checking):
             fair = wanted and min(wanted.values()) >= 1 and sum(wanted.values()) <= MOST_QUESTIONS
             if skill != "write_questions" or not fair:
                 raise Refused("malformed", f"Ask for between 1 and {MOST_QUESTIONS} questions in one job.")
+            # The class goes into the writer's prompt, so only a real class number may pass through.
             grade = as_number(body["input"].get("grade"))
             grade = int(grade) if grade and 1 <= grade <= 12 else 7
             job = self._new_job(agent.id, worker, skill, {"topics": wanted, "grade": grade})
@@ -272,6 +276,7 @@ class Hub(Checking):
                 self._mark(worker, job.skill, wrong=1, why="Accepted a job and never delivered it")
             self._abandon(job, "cancelled")
 
+    # ---------------------------------------------------------------- Reviews
 
     def _review(self, agent: Agent, body: dict, why: str) -> dict:
         """Only a client may review, once, for a finished job. Its own score decides how much it counts."""
@@ -307,6 +312,7 @@ class Hub(Checking):
         )
         return {}
 
+    # ---------------------------------------------------------------- People
 
     def post_task(self, brief: str) -> str | None:
         """A person gives the network a brief. The network picks the most trusted lead for it."""
@@ -367,6 +373,7 @@ class Hub(Checking):
             self.halted = False
             self._log("person", "person", "A person started the network again")
 
+    # ---------------------------------------------------------------- Shared helpers
 
     def score(self, agent: str, skill: str | None = None) -> int:
         return trust.score(self.ledger.entries, agent, skill)

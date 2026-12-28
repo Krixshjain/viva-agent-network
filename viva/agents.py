@@ -36,7 +36,7 @@ class Agent:
         self.id = agent_id(self.keys.public)
         self.name, self.owner, self.brain, self.send = name, owner, brain, send
         self.busy = False
-        self.wait_a_moment = lambda: None
+        self.wait_a_moment = lambda: None  # the world replaces this so other agents get a turn
         allowed = {"skills": only or list(skills), "hire": hire, "max_open_jobs": max_open_jobs}
         self.card = make_card(name, self.keys.public, owner, owner_keys, skills, allowed)
 
@@ -75,7 +75,7 @@ class Agent:
         except BrainError as problem:
             self.tell("decline", {"job": job["id"]}, f"I could not do this well: {problem}.")
             return
-        except Exception as problem:
+        except Exception as problem:  # one confused agent must not take the others down with it
             self.tell("decline", {"job": job["id"]}, f"Something went wrong while I worked ({type(problem).__name__}).")
             return
         self.tell("deliver", {"job": job["id"], "output": output}, why)
@@ -110,7 +110,7 @@ class Lead(Agent):
         plan = self.brain.plan(brief)
         wanted, grade = plan["topics"], plan["grade"]
         accepted: list[dict] = []
-        avoid: set[str] = set()
+        avoid: set[str] = set()  # agents that let this task down
         for _ in range(self.MAX_ROUNDS):
             missing = {t: n - sum(q["topic"] == t for q in accepted) for t, n in wanted.items()}
             missing = {t: n for t, n in missing.items() if n > 0}
@@ -201,4 +201,4 @@ class Lead(Agent):
         try:
             self.tell("review", {"job": job, "stars": stars}, why)
         except NotAccepted:
-            pass
+            pass  # for example the job was cancelled while I was waiting

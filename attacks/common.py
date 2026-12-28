@@ -15,10 +15,10 @@ _numbers = itertools.count(1)
 @dataclass
 class Result:
     title: str
-    tried: str
-    response: str
-    outcome: str
-    agent: str = ""
+    tried: str  # what the bad agent did
+    response: str  # what the network did about it
+    outcome: str  # blocked, limited or got through
+    agent: str = ""  # the bad agent, if it managed to join
     before: int | None = None
     after: int | None = None
 

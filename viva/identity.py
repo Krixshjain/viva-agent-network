@@ -73,7 +73,7 @@ def make_envelope(keys: Keys, sender: str, kind: str, body: dict, why: str) -> d
 
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 .'&-]{0,59}")
-RESERVED = {"network", "person", "everyone"}
+RESERVED = {"network", "person", "everyone"}  # words the ledger and dashboard use for themselves
 
 
 def card_problem(card: dict, skills: tuple[str, ...]) -> str:

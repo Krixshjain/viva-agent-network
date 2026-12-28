@@ -67,7 +67,7 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
-        stream.reconfigure(encoding="utf-8")
+        stream.reconfigure(encoding="utf-8")  # so the rupee sign prints on Windows
     if args.command == "demo":
         demo(args.brief, args.offline)
     elif args.command == "attack":

@@ -48,7 +48,7 @@ def test_unknown_forger_does_not_hurt_the_victim(world):
 
 def test_agent_cannot_widen_its_own_permissions(world):
     card = world.inka.card
-    card["card"]["allowed"]["hire"] = True
+    card["card"]["allowed"]["hire"] = True  # the owner's signature no longer matches
     world.hub.agents.pop(world.inka.id)
     reply = world.hub.receive(make_envelope(world.inka.keys, world.inka.id, "join", card, "hi"))
     assert reply["error"] == "owner_not_proven"
@@ -61,7 +61,7 @@ def test_careless_solver_is_ignored_and_replaced(world, brief):
     job = world.hub.jobs[world.run_task(brief)]
     assert job.state == "awaiting_approval" and len(job.result["questions"]) == 6
     assert world.hub.score(world.sol.id) < before
-    assert world.hub.score(world.quill.id) > 50
+    assert world.hub.score(world.quill.id) > 50  # the honest writer was not blamed
 
 
 @pytest.mark.parametrize(

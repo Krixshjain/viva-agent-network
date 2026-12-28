@@ -3,6 +3,12 @@
 Agents may only use POST /messages, and every message there is signed. People use the /person routes,
 which need a key printed in the terminal at startup. Agents never see that key, so no agent can
 restart itself or approve its own work.
+
+Settings for hosting it online, all optional:
+    VIVA_HOST, PORT        the address to listen on (default: this computer only, port 8000)
+    VIVA_ALLOWED_HOSTS     host names to answer to, separated by commas (default: localhost)
+    VIVA_DASHBOARD_KEY     a fixed key, in place of a new one at every start
+    VIVA_PUBLIC_DEMO       "true" lets every visitor use the controls, for people testing the live site
 """
 
 import os
@@ -12,6 +18,7 @@ import threading
 import time
 import traceback
 import webbrowser
+from collections import deque
 from pathlib import Path
 
 import httpx
@@ -27,7 +34,8 @@ from .hub import Hub
 from .models import Job
 from .world import World
 
-LARGEST_MESSAGE = 64 * 1024
+LARGEST_MESSAGE = 64 * 1024  # bytes
+PUBLIC_RUNS_PER_HOUR = 60  # in a public demo, so nobody can use up the AI model's quota
 STATIC = Path(__file__).parent / "static"
 
 
@@ -45,8 +53,10 @@ def describe_job(job: Job) -> str:
 class Runner:
     """Runs setup, tasks and attacks one at a time on a single background thread."""
 
-    def __init__(self, world: World, attacks: dict):
-        self.world, self.attacks = world, attacks
+    def __init__(self, make_world, attacks: dict):
+        self._make_world, self.attacks = make_world, attacks
+        self.world: World = make_world()
+        self.run = 1  # goes up when the network starts fresh, so open pages know to reload
         self.doing = "Starting"
         self.results: list[dict] = []
         self.problem = ""
@@ -56,7 +66,20 @@ class Runner:
         threading.Thread(target=self._loop, daemon=True).start()
 
     def add(self, label: str, action, pause: float) -> None:
+        self.doing = label
         self._queue.put((label, action, pause))
+
+    def start_fresh(self) -> None:
+        """Replace the whole network with a new one. Whatever the old one was doing is stopped first."""
+        self.world.hub.stop_all()
+        self.add("Giving entrance tests", self._replace_world, pause=0.15)
+
+    def _replace_world(self) -> None:
+        self.results = []
+        self.world = self._make_world()
+        self.world.pause = 0.15
+        self.run += 1
+        self.world.add_honest_agents()
 
     def attack(self, name: str) -> None:
         """Attacks use the offline brain, so they repeat exactly and cost no model calls."""
@@ -73,7 +96,7 @@ class Runner:
 
     def _advice(self) -> str:
         ready = all(hasattr(self.world, name) for name in ("sol", "abacus", "quill", "inka", "tara"))
-        return "" if ready else " The entrance tests never finished, so close Viva and start it again."
+        return "" if ready else " The entrance tests never finished, so press Start fresh."
 
     def _loop(self) -> None:
         while True:
@@ -81,7 +104,7 @@ class Runner:
             self.doing, self.world.pause, self.problem = label, pause, ""
             try:
                 action()
-            except Exception as error:
+            except Exception as error:  # keep the dashboard alive and say what happened
                 stopped = self.world.hub.halted
                 self.problem = (
                     f"{label} was cut short because the network was stopped." + self._advice()
@@ -90,14 +113,15 @@ class Runner:
                 )
                 if not stopped:
                     traceback.print_exc()
-            self.doing = ""
+            if self._queue.empty():
+                self.doing = ""
 
 
-def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
+def create_app(runner: Runner, person_key: str, public: bool = False, hosts: list[str] | None = None) -> FastAPI:
+    recent_runs: deque[float] = deque()
     app = FastAPI(title="Viva", docs_url=None, redoc_url=None, openapi_url=None)
-    raw_hosts = os.environ.get("VIVA_ALLOWED_HOSTS", "")
-    allowed_hosts = [h.strip() for h in raw_hosts.split(",") if h.strip()] if raw_hosts else ["localhost", "127.0.0.1"]
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+    # Refuse other host names, so a website cannot point its own address here and read the network.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts or ["localhost", "127.0.0.1"])
 
     @app.middleware("http")
     async def limit_size(request: Request, call_next):
@@ -114,13 +138,14 @@ def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
 
     @app.post("/messages")
     def messages(envelope: dict = Body(...)):
-        return hub.receive(envelope)
+        return runner.world.hub.receive(envelope)
 
     @app.get("/state")
     def state(since: int = 0):
+        hub = runner.world.hub
         entries = list(hub.ledger.entries)
         return {
-            "agents": [describe(a, entries) for a in list(hub.agents.values())],
+            "agents": [describe(hub, a, entries) for a in list(hub.agents.values())],
             "tasks": [
                 {"id": j.id, "brief": j.input["brief"], "state": j.state, "result": j.result}
                 for j in list(hub.jobs.values())
@@ -130,6 +155,8 @@ def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
                 {k: e[k] for k in ("n", "time", "kind", "who", "text", "why")} for e in entries[since:] if e["text"]
             ],
             "last": len(entries),
+            "run": runner.run,
+            "public": public,
             "checked": len(hub.verified),
             "halted": hub.halted,
             "doing": runner.doing,
@@ -141,14 +168,19 @@ def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
 
     @app.post("/person/{action}")
     def person(action: str, body: dict = Body(default={}), x_person_key: str = Header(default="")):
-        if not secrets.compare_digest(x_person_key.encode(), person_key.encode()):
+        if not public and not secrets.compare_digest(x_person_key.encode(), person_key.encode()):
             raise HTTPException(403, "Open the dashboard with the link printed in the terminal.")
+        hub = runner.world.hub
+        if action in ("task", "attack", "start_fresh"):
+            check_room(action)
         if action == "task":
             brief = str(body.get("brief", ""))
             runner.add("Working on the worksheet", lambda: runner.world.run_task(brief), pause=0.9)
         elif action == "attack" and body.get("name") in runner.attacks:
             name = body["name"]
             runner.add(f"Running the {name.replace('_', ' ')} attack", lambda: runner.attack(name), pause=0.2)
+        elif action == "start_fresh":
+            runner.start_fresh()
         elif action == "stop":
             hub.stop(body.get("agent", ""))
         elif action == "resume":
@@ -163,7 +195,18 @@ def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
             raise HTTPException(404, "There is no such action.")
         return {"ok": True}
 
-    def describe(agent, entries: list[dict]) -> dict:
+    def check_room(action: str) -> None:
+        """One job at a time, and in a public demo only so many each hour."""
+        if runner.doing and action != "start_fresh":
+            raise HTTPException(409, "The agents are busy. Try again when the top bar says Ready.")
+        now = time.time()
+        while recent_runs and now - recent_runs[0] > 3600:
+            recent_runs.popleft()
+        if public and len(recent_runs) >= PUBLIC_RUNS_PER_HOUR:
+            raise HTTPException(429, "This shared demo has reached its limit for the hour. Try again later.")
+        recent_runs.append(now)
+
+    def describe(hub: Hub, agent, entries: list[dict]) -> dict:
         card = agent.card
         return {
             "id": agent.id,
@@ -183,18 +226,18 @@ def create_app(hub: Hub, runner: Runner, person_key: str) -> FastAPI:
 
 
 def serve(port: int, offline: bool, attacks: dict, open_browser: bool = False) -> None:
-    port = int(os.environ.get("PORT", port))
-    host = os.environ.get("VIVA_HOST", "127.0.0.1")
-    url = f"http://localhost:{port}"
+    port = int(os.environ.get("PORT") or port)
+    host = os.environ.get("VIVA_HOST") or "127.0.0.1"
     key = os.environ.get("VIVA_DASHBOARD_KEY") or secrets.token_urlsafe(12)
-    hub = Hub("ledger.jsonl")
+    public = os.environ.get("VIVA_PUBLIC_DEMO", "").strip().lower() == "true"
+    hosts = [h.strip() for h in os.environ.get("VIVA_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    url = f"http://localhost:{port}"
     client = httpx.Client(timeout=30)
 
     def over_http(envelope: dict) -> dict:
         return client.post(f"{url}/messages", json=envelope).json()
 
-    world = World(hub, offline, send=over_http)
-    runner = Runner(world, attacks)
+    runner = Runner(lambda: World(Hub("ledger.jsonl"), offline, send=over_http), attacks)
 
     def setup():
         for _ in range(100):
@@ -205,9 +248,12 @@ def serve(port: int, offline: bool, attacks: dict, open_browser: bool = False) -
                 time.sleep(0.1)
         if open_browser:
             webbrowser.open(f"{url}/?key={key}")
-        world.add_honest_agents()
+        runner.world.add_honest_agents()
 
     runner.add("Giving entrance tests", setup, pause=0.15)
     runner.start()
-    print(f"\n  Agents think with: {world.brain.label}\n  Open this link:    {url}/?key={key}\n")
-    uvicorn.run(create_app(hub, runner, key), host=host, port=port, log_level="warning")
+    print(f"\n  Agents think with: {runner.world.brain.label}")
+    print(
+        "  Public demo: every visitor can use the controls.\n" if public else f"  Open this link:    {url}/?key={key}\n"
+    )
+    uvicorn.run(create_app(runner, key, public, hosts), host=host, port=port, log_level="warning")

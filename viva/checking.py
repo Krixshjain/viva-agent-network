@@ -11,15 +11,16 @@ from . import questions
 from .models import Agent, Job, Question, Refused, plain, same_opinion
 from .questions import MOST_QUESTIONS, TOPICS, as_number, same_answer
 
-ENTRANCE_QUESTIONS = 8
-SEEDS = 3
-PASS_SHARE = 0.7
-MIN_TRUST_TO_JUDGE = 40
+ENTRANCE_QUESTIONS = 8  # known-answer questions in a solver's entrance test
+SEEDS = 3  # known-answer questions hidden in every solving job
+PASS_SHARE = 0.7  # share of known-answer questions a solver must get right
+MIN_TRUST_TO_JUDGE = 40  # solvers below this score are never picked for a second opinion
 
 
 class Checking:
     """The checking half of the Hub. It relies on the Hub for agents, jobs, scores and the ledger."""
 
+    # ---------------------------------------------------------------- Entrance tests
 
     def _set_entrance_test(self, agent: Agent, skill: str) -> None:
         if skill == "solve_questions":
@@ -28,7 +29,7 @@ class Checking:
             self._send_sheet(agent, [], bank, "network", "entrance")
             return
         if skill == "write_questions":
-            topics = {t: 1 for t in agent.card["skills"][skill]}
+            topics = {t: 1 for t in agent.card["skills"][skill]}  # one question on every topic it claims
             job = self._new_job("network", agent, skill, {"topics": topics, "grade": 7}, "entrance")
         else:
             job = self._new_job("network", agent, skill, {"briefs": [b[0] for b in questions.BRIEFS]}, "entrance")
@@ -56,6 +57,7 @@ class Checking:
             for job_id in waiting:
                 self._start_network_check(self.jobs[job_id])
 
+    # ---------------------------------------------------------------- Delivery and checking
 
     def _deliver(self, agent: Agent, body: dict, why: str) -> dict:
         job, output = self._own_job(agent, body["job"], "working"), body["output"]
@@ -173,7 +175,7 @@ class Checking:
             return
         written = self.jobs[job.sealed["checks"]]
         if written.state != "checking":
-            return
+            return  # the work was cancelled while it was being checked
         if job.purpose == "second_opinion":
             if reliable:
                 self._record(job, given, "second")

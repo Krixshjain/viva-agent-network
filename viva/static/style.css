@@ -51,6 +51,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 20px; pa
 .key li::before, .state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dot, var(--dim)); margin-right: 7px; vertical-align: 1px; }
 .working { --dot: var(--green); } .danger { --dot: var(--red); } .idle { --dot: #7f7a91; }
 
+/* The network */
 #map { position: relative; display: grid; grid-template-columns: minmax(200px, 236px) minmax(270px, 340px) minmax(200px, 236px); justify-content: space-between; align-items: center;
   gap: 30px; padding: 26px 8px 22px; margin-top: 8px; min-height: 452px; background: radial-gradient(circle, #24212d 1px, transparent 1.3px) 0 0 / 22px 22px; }
 #links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -106,6 +107,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 20px; pa
 .chips .send:hover:not(:disabled) { background: #e9e2ff; }
 .chips .send svg { width: 22px; }
 
+/* Side column */
 aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 15px 16px; }
 #pulse { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 8px; }
@@ -121,6 +123,7 @@ aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 #feed .why { color: var(--dim); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .refuse .what, .down .what { color: #ff9ea1; } .up .what { color: #86e5b0; } .person .what { color: #ffd487; }
 
+/* Worksheet, attacks and record */
 .sheet { max-width: 780px; margin-top: 14px; padding: 22px 26px; background: #f6f5fb; color: #1b1828; border-radius: 16px; }
 .sheet h2 { font-size: 20px; margin-bottom: 10px; }
 .sheet li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; padding: 9px 0; border-top: 1px solid #dcd9e8; font-size: 16px; }
