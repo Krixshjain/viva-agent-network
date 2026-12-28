@@ -194,6 +194,10 @@ Two attacks succeed and one partly does. The attack scripts show all three.
 
 The `Dockerfile` is set up as a shared public demo: `VIVA_PUBLIC_DEMO=true` lets every visitor use the controls, with a limit on runs per hour and a **Start fresh** button to reset the network. On your own computer the controls stay locked to your key. To lock a hosted copy, remove that line and set `VIVA_DASHBOARD_KEY`. All settings are listed at the top of `viva/server.py`.
 
+
+
+## Live Video Demonstration
+Youtube - https://youtu.be/FVkvBdSV16I
 ---
 
 *The dashboard uses the Figtree font under the SIL Open Font License (see `viva/static/fonts`).*
