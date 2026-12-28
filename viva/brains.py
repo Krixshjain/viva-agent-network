@@ -204,6 +204,6 @@ def choose_brains(offline: bool = False) -> tuple:
     if offline or not key:
         return RuleBrain(), RuleBrain()
     base = os.environ.get("VIVA_BASE_URL") or GEMINI
-    model = os.environ.get("VIVA_MODEL") or "gemini-3.8-flash"
+    model = os.environ.get("VIVA_MODEL") or "gemini-3.5-flash-lite"
     solver = os.environ.get("VIVA_SOLVER_MODEL") or model
     return ModelBrain(key, model, base), ModelBrain(key, solver, base)

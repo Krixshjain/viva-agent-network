@@ -120,8 +120,8 @@ To connect a real LLM:
    ```env
    VIVA_API_KEY=your_api_key_here
    ```
-   By default it uses Gemini (`gemini-3.8-flash`), or you can point `VIVA_BASE_URL` and `VIVA_MODEL` to any OpenAI-compatible chat endpoint. You can also set `VIVA_SOLVER_MODEL` to use a separate model for solvers.
-3. Start the server normally. The top status bar in the dashboard shows which mode is active.
+   By default it uses Gemini (`gemini-3.5-flash-lite`), or you can point `VIVA_BASE_URL` and `VIVA_MODEL` to any OpenAI-compatible chat endpoint. You can also set `VIVA_SOLVER_MODEL` to use a separate model for solvers.
+3. Start the server normally. Starting takes about 10 requests and each worksheet about 4, so pick a model whose free limit allows that. The top status bar in the dashboard shows which mode is active.
 
 To temporarily ignore `.env` and force offline mode, add `--offline`:
 ```bash
