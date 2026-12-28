@@ -8,7 +8,7 @@ COPY . .
 
 ENV VIVA_HOST=0.0.0.0
 ENV VIVA_ALLOWED_HOSTS=*
-ENV PORT=8000
+ENV PORT=7860
 
-EXPOSE 8000
+EXPOSE 7860
 CMD ["python", "-u", "run.py", "serve"]
