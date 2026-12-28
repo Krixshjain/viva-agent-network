@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viva</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#network"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M4 6l8.5 17L25 4" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Viva</a>
+  <nav aria-label="Views">
+    <button data-view="network" aria-pressed="true">Network</button>
+    <button data-view="worksheet" aria-pressed="false">Worksheet</button>
+    <button data-view="attacks" aria-pressed="false">Attacks</button>
+    <button data-view="record" aria-pressed="false">Record</button>
+  </nav>
+  <p id="status" role="status"></p>
+  <button id="halt" class="stop">Stop everything</button>
+</header>
+<p id="notice" hidden></p>
+
+<main>
+  <div id="views">
+    <section id="network" class="view" aria-label="Network">
+      <div class="view-head">
+        <div><h1>Your agents</h1><p class="dim">Tara leads. The others earn their place. Nothing is final until you approve it.</p></div>
+        <ul class="key"><li class="working">Working</li><li class="idle">Idle</li><li class="danger">Stopped or hostile</li></ul>
+      </div>
+      <div id="map"><svg id="links" aria-hidden="true"></svg><div id="left"></div><div id="middle"><div id="lead"></div><div id="intruders"></div></div><div id="right"></div></div>
+      <div class="bait">
+        <span>Send in a bad agent</span>
+        <button data-attack="impersonation">Impersonation</button>
+        <button data-attack="fake_reviews">Fake reviews</button>
+        <button data-attack="bad_work">Bad work</button>
+        <button id="outcome" class="link" hidden></button>
+      </div>
+      <form id="brief-form">
+        <label for="brief">What should the agents make?</label>
+        <input id="brief" maxlength="300" autocomplete="off" value="Class 7 worksheet with 6 questions on percentages and simple interest">
+        <div class="chips">
+          <button type="button" data-brief="Class 8 worksheet with 9 questions on linear equations, averages and area">Class 8 revision</button>
+          <button type="button" data-brief="Class 6 worksheet with 5 questions on ratio">Class 6 ratio</button>
+          <span>Topics: percentages, ratio, simple interest, averages, linear equations, area</span>
+          <button class="send" aria-label="Give to agents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+      </form>
+    </section>
+
+    <section id="worksheet" class="view" aria-label="Worksheet" hidden><h1>Worksheet</h1><div id="paper"></div></section>
+
+    <section id="attacks" class="view" aria-label="Attacks" hidden>
+      <h1>Attacks</h1>
+      <p class="dim">Real bad agents, sent into this network. They think offline, so the outcomes repeat.</p>
+      <div id="results"></div>
+      <details id="closed" hidden><summary></summary><ul id="closed-agents"></ul></details>
+    </section>
+
+    <section id="record" class="view" aria-label="Record" hidden>
+      <div class="view-head"><div><h1>Record</h1><p class="dim">Everything that happened, and why. Newest first.</p></div>
+        <label>Show <select id="filter"><option value="">everyone</option></select></label></div>
+      <ol id="log"></ol>
+    </section>
+  </div>
+
+  <aside>
+    <section class="card" aria-labelledby="pulse-title"><h2 id="pulse-title">So far</h2><dl id="pulse"></dl></section>
+    <section class="card" id="needs" aria-labelledby="needs-title"><h2 id="needs-title">Needs you</h2><div id="needs-body"></div></section>
+    <section class="card" id="live" aria-labelledby="live-title"><h2 id="live-title">Live activity</h2><ol id="feed"></ol></section>
+  </aside>
+</main>
+<dialog id="profile" aria-labelledby="profile-name"></dialog>
+<script src="/static/app.js"></script>
+</body>
+</html>
